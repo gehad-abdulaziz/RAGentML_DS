@@ -228,11 +228,11 @@ def test_chunk_without_source_metadata_is_skipped(tmp_path, monkeypatch):
 
 
 def test_embedding_model_matches_ingestion():
-    """The query must be embedded with the same model as the chunks (build_index.py)."""
-    match = re.search(r'^EMBEDDING_MODEL_NAME\s*=\s*"([^"]+)"',
-                      BUILD_INDEX_FILE.read_text(encoding="utf-8"), re.M)
-    assert match, "EMBEDDING_MODEL_NAME not found in build_index.py"
-    assert match.group(1) == EMBEDDING_MODEL_NAME
+    """Query and ingestion must use the same model: both import it from src/config.py."""
+    text = BUILD_INDEX_FILE.read_text(encoding="utf-8")
+    assert "EMBEDDING_MODEL_NAME" in text and "from src.config import" in text
+    assert 'EMBEDDING_MODEL_NAME = "' not in text, "build_index.py must not define its own copy"
+    assert EMBEDDING_MODEL_NAME == config.EMBEDDING_MODEL_NAME
 
 
 def test_ingestion_uses_cosine_space():
