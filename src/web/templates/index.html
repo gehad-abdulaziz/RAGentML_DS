@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎓 Student Performance Advisor AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="dark-mode">
+
+  <!-- Background Animated Aurora Gradients -->
+  <div class="aurora-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- AUTH MODAL / PORTAL OVERLAY -->
+  <div id="auth-modal" class="modal-overlay active">
+    <div class="glass-card auth-card">
+      <div class="auth-header">
+        <div class="auth-mascot-wrap">
+          <div class="ai-mascot large">
+            <div class="mascot-core">
+              <div class="mascot-eyes"><span></span><span></span></div>
+            </div>
+            <div class="mascot-ring"></div>
+          </div>
+        </div>
+        <div class="badge-tag"><i class="fa-solid fa-graduation-cap"></i> Academic AI Portal</div>
+        <h2>Student Performance Advisor</h2>
+        <p class="subtitle">Personalized Multi-Agent Academic Intelligence</p>
+      </div>
+
+      <!-- Tab Buttons -->
+      <div class="auth-tabs">
+        <button id="tab-login-btn" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+        <button id="tab-register-btn" class="tab-btn" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="input-group">
+          <label><i class="fa-solid fa-user"></i> Username</label>
+          <input type="text" id="login-username" placeholder="e.g. gehad" required>
+        </div>
+        <div class="input-group">
+          <label><i class="fa-solid fa-lock"></i> Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="glow-btn full-btn">
+          <span>Enter Academic Workspace</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="input-group">
+          <label><i class="fa-solid fa-signature"></i> Display Name</label>
+          <input type="text" id="reg-fullname" placeholder="Gehad Abdelaziz" required>
+        </div>
+        <div class="input-group">
+          <label><i class="fa-solid fa-user"></i> Username (letters/numbers/_)</label>
+          <input type="text" id="reg-username" placeholder="e.g. gehad_ds" required>
+        </div>
+        <div class="input-group">
+          <label><i class="fa-solid fa-lock"></i> Password (letters + numbers)</label>
+          <input type="password" id="reg-password" placeholder="e.g. study2026" required>
+        </div>
+        <button type="submit" class="glow-btn full-btn">
+          <span>Register Student Profile</span>
+          <i class="fa-solid fa-user-plus"></i>
+        </button>
+      </form>
+
+      <div id="auth-alert" class="alert-box hidden"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <div id="app-container" class="main-layout">
+    
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar glass-card custom-scroll">
+      <div class="sidebar-header">
+        <div class="logo-box">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div>
+          <h3>RAGentML AI</h3>
+          <span class="status-indicator"><span class="pulse-dot"></span> LangGraph Core Active</span>
+        </div>
+      </div>
+
+      <!-- Student Card -->
+      <div class="student-profile-widget">
+        <div class="avatar-circle" id="user-avatar">GA</div>
+        <div class="profile-info">
+          <h4 id="user-name-display">Student User</h4>
+          <span class="user-dept" id="user-username-display">@student</span>
+        </div>
+        <button class="logout-mini-btn" title="Sign Out" onclick="handleLogout()">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
+      </div>
+
+      <!-- Chat History & New Chat -->
+      <div class="sidebar-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-clock-rotate-left"></i> Chat History</span>
+          <button class="new-chat-btn" onclick="startNewChat()" title="Start New Chat">
+            <i class="fa-solid fa-plus"></i> New Chat
+          </button>
+        </div>
+        <div class="sessions-list custom-scroll" id="sessions-list">
+          <!-- Chat sessions rendered here -->
+        </div>
+      </div>
+
+      <!-- Long-Term Memory -->
+      <div class="sidebar-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-brain"></i> Long-Term Memory</span>
+          <span class="badge-mini" id="memory-count-badge">0 saved</span>
+        </div>
+        <div class="memory-add-row">
+          <input type="text" id="new-memory-input" placeholder="Add fact (e.g. Weak in Calculus)">
+          <button class="mini-add-btn" onclick="handleAddMemory()" title="Save Memory">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+        <div class="memories-list custom-scroll" id="memories-list">
+          <!-- Memories rendered here -->
+        </div>
+      </div>
+
+      <!-- What-If Realtime Parameter Lab -->
+      <div class="sidebar-section">
+        <div class="section-title">
+          <span><i class="fa-solid fa-sliders"></i> Study Parameters</span>
+          <span class="badge-mini">What-If Lab</span>
+        </div>
+        <p class="section-desc">Saved to your profile for personalized predictions.</p>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Hours Studied / wk</span>
+            <span class="val-pill" id="val-hours">15h</span>
+          </div>
+          <input type="range" id="input-hours" min="0" max="60" value="15" oninput="updateSlider('hours', this.value, 'h')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Attendance Rate</span>
+            <span class="val-pill" id="val-attendance">85%</span>
+          </div>
+          <input type="range" id="input-attendance" min="0" max="100" value="85" oninput="updateSlider('attendance', this.value, '%')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Sleep Hours / day</span>
+            <span class="val-pill" id="val-sleep">7h</span>
+          </div>
+          <input type="range" id="input-sleep" min="3" max="12" value="7" oninput="updateSlider('sleep', this.value, 'h')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Previous Scores</span>
+            <span class="val-pill" id="val-scores">78</span>
+          </div>
+          <input type="range" id="input-scores" min="30" max="100" value="78" oninput="updateSlider('scores', this.value, '')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span>Tutoring Sessions</span>
+            <span class="val-pill" id="val-tutoring">1</span>
+          </div>
+          <input type="range" id="input-tutoring" min="0" max="30" value="1" oninput="updateSlider('tutoring', this.value, '')">
+        </div>
+
+        <button class="action-btn-secondary" onclick="saveProfileChanges()">
+          <i class="fa-solid fa-floppy-disk"></i> Save to Student Profile
+        </button>
+      </div>
+
+      <!-- Active Tools Status -->
+      <div class="tools-status-widget">
+        <div class="tool-tag"><i class="fa-solid fa-chart-line"></i> ML Regression</div>
+        <div class="tool-tag"><i class="fa-solid fa-diagram-project"></i> Neo4j Knowledge</div>
+        <div class="tool-tag"><i class="fa-solid fa-book-open"></i> ChromaDB Vector</div>
+      </div>
+    </aside>
+
+    <!-- RIGHT: CHAT & AGENT COGNITIVE VIEW -->
+    <main class="chat-main glass-card">
+      
+      <!-- Top Bar -->
+      <header class="chat-header">
+        <div class="header-left">
+          <div class="ai-mascot" id="ai-mascot" title="AI Academic Advisor">
+            <div class="mascot-core">
+              <div class="mascot-eyes"><span></span><span></span></div>
+            </div>
+            <div class="mascot-ring"></div>
+          </div>
+          <div>
+            <h2>Academic Advisor Workspace</h2>
+            <span class="subtitle-text">Grounded, Multi-Tool Educational Planning</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="iter-counter" id="iteration-tracker">
+            <span class="iter-dot"></span> Max 5 Iterations
+          </div>
+          <button class="pill-btn" onclick="askQuickPrompt('Predict my exam score based on my profile and 1 tutoring session.')">
+            <i class="fa-solid fa-bolt"></i> Quick Predict
+          </button>
+          <button class="pill-btn" onclick="askQuickPrompt('What are the prerequisites for Calculus II and what strategies help for Limits?')">
+            <i class="fa-solid fa-compass"></i> Calculus Path
+          </button>
+        </div>
+      </header>
+
+      <!-- Message Container -->
+      <div class="messages-container custom-scroll" id="messages-box">
+        <!-- Messages dynamically inserted here -->
+      </div>
+
+      <!-- Active Agent Activity Bar -->
+      <div class="agent-activity-bar hidden" id="agent-activity">
+        <div class="spinner"></div>
+        <div class="activity-text" id="activity-label">Agent is reasoning & dispatching tool calls...</div>
+      </div>
+
+      <!-- Input Area -->
+      <footer class="chat-input-wrapper">
+        <form class="input-form" onsubmit="handleSendMessage(event)">
+          <div class="input-field-box">
+            <i class="fa-regular fa-message icon-prefix"></i>
+            <input type="text" id="chat-input" placeholder="Ask about courses, study tips, or type /remember <fact>..." autocomplete="off">
+            <button type="button" class="attach-btn" onclick="handleAttachImage()" title="Attach image">
+              <i class="fa-solid fa-image"></i>
+            </button>
+            <button type="submit" class="send-btn" id="send-btn" title="Send Question">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </form>
+        <div class="disclaimer-text">
+          <i class="fa-solid fa-circle-info"></i> Educational advisory estimates only. Predictions are simulated via scikit-learn & knowledge graphs.
+        </div>
+      </footer>
+
+    </main>
+
+  </div>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="avatar-file-input" accept="image/*" style="display:none" onchange="handleAvatarUpload(this)">
+  <input type="file" id="image-attach-input" accept="image/*" style="display:none" onchange="handleImageAttachChange(this)">
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
