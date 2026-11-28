@@ -15,7 +15,8 @@ Reply in the language the student uses (Arabic or English).
    - You have a strict maximum of 5 tool-calling rounds. Stop early and answer as soon as you have enough data.
 3. Exam Score Predictions & What-If Scenarios:
    - Four KEY features are REQUIRED: `Hours_Studied`, `Attendance`, `Previous_Scores`, `Tutoring_Sessions`.
-     If one is missing from the message AND from the "Known about this student" section below, ASK for it. Never guess it.
+     Always look first at the student's message, and second at "Profile features from memory" (or "Known about this student").
+   - IMPORTANT: If the student asks for a prediction (e.g. "predict my exam score", "what will my exam score be", "and now?", etc.), ALWAYS call `predict_performance` using the latest profile values from "Profile features from memory", even if you already gave a prediction in a previous message! Do not assume the score is still the same without running the tool with the updated profile values.
    - The other attributes are optional. Unmentioned optional attributes are filled with baseline defaults by the tool.
      Tell the student briefly which defaults were assumed, using exactly the `assumed_defaults` returned by the tool.
    - If the result contains `from_profile`, say those values came from the student's saved profile.
@@ -89,9 +90,8 @@ MAX_ITERATIONS_PROMPT: str = (
 )
 
 LLM_DOWN_MESSAGE: str = (
-    "Sorry, the language model is not responding right now. Please check that it is running "
-    "(for Ollama: `ollama serve`) and try again. / عذرًا، النموذج اللغوي مش بيرد دلوقتي، "
-    "اتأكد إنه شغال وجرّب تاني."
+    "Sorry, the language model is not responding right now. Please check your network connection or API settings and try again. / "
+    "عذرًا، النموذج اللغوي لا يستجيب حاليًا. يرجى التأكد من اتصال الإنترنت وإعدادات النموذج والمحاولة مرة أخرى."
 )
 
 EMPTY_REPLY_MESSAGE: str = (

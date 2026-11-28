@@ -42,7 +42,25 @@ def _last_human_text(state: AgentState) -> str:
 
 
 def _system_prompt(state: AgentState) -> str:
-    prompt = SYSTEM_PROMPT + (state.get("memory_context") or "")
+    prompt = SYSTEM_PROMPT
+    mem_ctx = state.get("memory_context") or ""
+    user_name = (state.get("user_name") or "").strip()
+    if mem_ctx:
+        prompt += mem_ctx
+    elif user_name:
+        prompt += f"\n### Known about this student\nStudent name: {user_name}\n"
+
+    # Inject stored profile features when available
+    profile = state.get("profile_features") or {}
+    if profile:
+        profile_lines = "\n".join(f"- {k}: {v}" for k, v in profile.items())
+        prompt += (
+            f"\n### Current Profile Features from Student's Profile (OVERRIDE ANY PAST CONVERSATION VALUES WITH THESE):\n"
+            f"{profile_lines}\n"
+            f"Note: If the student asks for a prediction or says 'and now?' or similar, "
+            f"always execute predict_performance using these latest profile features.\n"
+        )
+
     if config.LLM_NO_THINK and uses_qwen3():
         prompt += NO_THINK_SUFFIX
     return prompt
