@@ -88,6 +88,13 @@ predict_performance({"Hours_Studied": 20, "Attendance": 90, "Sleep_Hours": 7})
 python -m src.app.cli
 ```
 
+### Running the Full-Stack Interactive Web Dashboard 🎓✨
+
+```bash
+python -m src.web.app
+```
+Then navigate to: **http://127.0.0.1:8000** for the personalized student portal (with SQLite authentication, student profile memory, live What-If sliders, and tool tracking).
+
 ## 6. Agent behavior
 
 - **5-iteration limit:** the loop never exceeds `MAX_ITERATIONS = 5` (`src/config.py`). It is a maximum, not 5 fixed calls.

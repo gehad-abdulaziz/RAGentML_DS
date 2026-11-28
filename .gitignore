@@ -31,3 +31,7 @@ logs/*.tmp
 .idea/
 .vscode/
 .langgraph_api/
+
+# Users, chat history and long-term memory (private)
+data/app.db
+data/app.db-journal

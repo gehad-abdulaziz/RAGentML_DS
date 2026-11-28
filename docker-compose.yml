@@ -1,1 +1,21 @@
+# Start:  docker compose up -d
+# Stop:   docker compose down
+# Browser UI: http://localhost:7474  (login with NEO4J_USER / NEO4J_PASSWORD from .env)
+#
+# Docker Compose reads the project's .env file automatically, so the password is defined
+# in ONE place (.env). If .env is missing, the defaults after ":-" are used.
+services:
+  neo4j:
+    image: neo4j:5
+    container_name: ragentml_neo4j
+    ports:
+      - "7474:7474" # HTTP browser UI
+      - "7687:7687" # Bolt (used by the neo4j Python driver)
+    environment:
+      - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-change-me-please}
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
 
+volumes:
+  neo4j_data:
