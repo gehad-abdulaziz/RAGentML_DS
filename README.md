@@ -241,7 +241,6 @@ python -m pytest tests/test_graph_tool.py -v | tee logs/graph_tool_tests.log
 
 <img width="994" height="625" alt="visualisation (2)" src="https://github.com/user-attachments/assets/3c00ac01-5100-4be9-85a2-ac82be9d6910" />
 <img width="994" height="625" alt="visualisation (1)" src="https://github.com/user-attachments/assets/2ceb2876-1000-4c90-928f-ca25e6645228" />
-<img width="994" height="625" alt="visualisation (1)" src="https://github.com/user-attachments/assets/208ea1a3-f04a-401f-abb1-952a5e17ec7f" />
 
 
 **Design decisions:**
