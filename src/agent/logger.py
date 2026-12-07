@@ -26,7 +26,7 @@ from src import config
 
 _FILE_LOGGER = "agent.file"
 _CONSOLE_LOGGER = "agent.console"
-_state: dict[str, Any] = {"ready": False, "file": None}
+_state: dict[str, Any] = {"ready": False, "file": None, "follows_config": True}
 
 MAX_FILE_FIELD_CHARS = 20000
 MAX_CONSOLE_FIELD_CHARS = 300
@@ -41,7 +41,7 @@ def _redact(text: str) -> str:
 def setup_logger(log_file: str | Path | None = None, console: bool = True,
                  level: int = logging.INFO) -> None:
     """Configure console + file logging (safe to call many times)."""
-    path = Path(log_file) if log_file else Path(config.AGENT_LOG_FILE)
+    path = Path(log_file) if log_file is not None else Path(config.AGENT_LOG_FILE)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     file_logger = logging.getLogger(_FILE_LOGGER)
@@ -66,11 +66,14 @@ def setup_logger(log_file: str | Path | None = None, console: bool = True,
 
     _state["ready"] = True
     _state["file"] = str(path)
+    _state["follows_config"] = log_file is None
 
 
 def _ensure() -> None:
-    if not _state["ready"] or _state["file"] != str(config.AGENT_LOG_FILE):
-        # first use (or tests changed the path): console off, file on
+    follows_config = _state.get("follows_config", True)
+    config_path_changed = follows_config and _state["file"] != str(config.AGENT_LOG_FILE)
+    if not _state["ready"] or config_path_changed:
+        # Initialize lazily, or follow config changes only in default mode.
         setup_logger(console=False)
 
 

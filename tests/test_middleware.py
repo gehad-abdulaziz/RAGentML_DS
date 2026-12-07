@@ -296,6 +296,57 @@ def test_grounding_trust_boundaries_and_provenance():
     assert mw.check_grounding("Your predicted score is 85.", malformed) == ["score_without_prediction_tool"]
 
 
+def test_grounding_ignores_study_hour_what_if_suggestion():
+    results = [{
+        "tool": "predict_performance",
+        "input": {"features": {"Hours_Studied": 15}},
+        "output": {
+            "status": "ok",
+            "data": {"prediction": 67.85},
+        },
+    }]
+
+    answer = (
+        "Your predicted score is 67.85. "
+        "You could compare your score if you increased your study "
+        "hours to 20 or 25."
+    )
+
+    assert mw.check_grounding(answer, results) == []
+    assert mw.check_grounding(
+        "Your predicted score is 90.", results
+    ) == ["unverified_score:90.0"]
+
+
+def test_grounding_handles_multiple_predictions_and_feature_values():
+    user_text = (
+        "Predict my exam score using 15 study hours, 85% attendance, "
+        "previous score 78, and 1 tutoring session. "
+        "Then compare study hours at 20 or 25."
+    )
+    results = [
+        {
+            "tool": "predict_performance",
+            "input": {"features": {"Hours_Studied": hours}},
+            "output": {"status": "ok", "data": {"prediction": score}},
+        }
+        for hours, score in [(15, 67.85), (20, 70.85), (25, 73.85)]
+    ]
+    answer = (
+        "Base Prediction: Hours Studied: 15, Predicted Exam Score: 67.85\n"
+        "What-If 1: Hours Studied: 20, Predicted Score: 70.85\n"
+        "What-If 2: Hours Studied: 25, Predicted Score: 73.85\n"
+        "Previous Score: 78\nAttendance: 85%\nTutoring Sessions: 1"
+    )
+
+    assert mw.check_grounding(answer, results, user_text=user_text) == []
+    assert mw.check_grounding(
+        "Your predicted exam score is 90.",
+        results,
+        user_text=user_text,
+    ) == ["unverified_score:90.0"]
+
+
 class _Slow:
     name = "slow"
 
