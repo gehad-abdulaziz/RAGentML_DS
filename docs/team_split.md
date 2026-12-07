@@ -1,15 +1,13 @@
 # Team Split
 
-TODO: replace "Member N" with names.
-
 | Member | Name | Role | Branch | Files owned | Merges into |
 |--------|------|------|--------|-------------|-------------|
-| 1 | TODO | ML tool | `feature/ml-tool` | `src/ml/`, `src/tools/ml_tool.py`, `models/`, `data/raw/`, `data/processed/`, `tests/test_ml_tool.py` | `develop` |
-| 2 | TODO | RAG ingestion | `feature/rag-ingestion` | `data/documents/`, `src/vectordb/build_index.py` | `develop` |
-| 3 | TODO | RAG retrieval | `feature/rag-retrieval` | `src/tools/vector_tool.py`, `tests/test_vector_tool.py` | `develop` |
-| 4 | TODO | Graph tool | `feature/graph-tool` | `src/graphdb/`, `src/tools/graph_tool.py`, `data/graph_seed/`, `docker-compose.yml`, `tests/test_graph_tool.py` | `develop` |
-| 5 | TODO | Agent core (LangGraph) | `feature/agent-core` | `src/agent/state.py`, `src/agent/nodes.py`, `src/agent/graph.py`, `docs/architecture.md` | `develop` |
-| 6 | TODO | Agent interface | `feature/agent-interface` | `src/tools/__init__.py`, `src/tools/mock_tools.py`, `src/agent/prompts.py`, `src/agent/logger.py`, `src/app/cli.py`, `src/config.py`, `tests/test_agent.py`, `tests/scenarios.md`, `logs/` | `develop` |
+| 1 | Ahmed Mohamed Asran | ML tool | `feature/ml-tool` | `src/ml/`, `src/tools/ml_tool.py`, `models/`, `data/raw/`, `data/processed/`, `tests/test_ml_tool.py` | `develop` |
+| 2 | Noha Ahmed | RAG ingestion | `feature/rag-ingestion` | `data/documents/`, `src/vectordb/build_index.py` | `develop` |
+| 3 | Samir Ahmed | RAG retrieval | `feature/rag-retrieval` | `src/tools/vector_tool.py`, `tests/test_vector_tool.py` | `develop` |
+| 4 | Hania Zaher | Graph tool | `feature/graph-tool` | `src/graphdb/`, `src/tools/graph_tool.py`, `data/graph_seed/`, `docker-compose.yml`, `tests/test_graph_tool.py` | `develop` |
+| 5 | Ahmed Mohamed Asran / Gehad Abdulaziz | Agent core (LangGraph) | `feature/agent-core` | `src/agent/state.py`, `src/agent/nodes.py`, `src/agent/graph.py`, `docs/architecture.md` | `develop` |
+| 6 | Gehad Abdulaziz | Agent interface | `feature/agent-interface` | `src/tools/__init__.py`, `src/tools/mock_tools.py`, `src/agent/prompts.py`, `src/agent/logger.py`, `src/app/cli.py`, `src/config.py`, `tests/test_agent.py`, `tests/scenarios.md`, `logs/` | `develop` |
 
 Shared files (each member edits only the section for their own part): `requirements.txt`, `README.md`, `docs/contracts.md`, `docs/data_sources.md`.
 
