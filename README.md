@@ -103,9 +103,12 @@ Then navigate to: **http://127.0.0.1:8000** for the personalized student portal 
 - **Missing info:** the agent asks the user instead of guessing values.
 - **What-if scenarios:** e.g. changing study hours calls the ML tool multiple times and compares results.
 - **Iterations exhausted:** the final answer states what was found and what is unresolved.
-- **Grounding:** answers use only tool results; no invented values or sources.
+- **Grounding:** the middleware checks numeric claims against available tool results and logs warnings for unsupported scores. A warning is detection, not a guarantee that the unsupported claim is blocked or corrected.
 - **Error handling:** tools return `{"status": "error", "error": "..."}` instead of raising; invalid inputs and tool errors never crash the agent.
-- **Logging format:** one entry per iteration with iteration number, optional short reasoning, selected action, tool input and tool output, written to the console and to `logs/`. TODO (Member 6): paste an example log entry here.
+- **Logging format:** newline-delimited JSON (JSONL). Each event records a timestamp, event type, and relevant iteration, action, tool, input/output, user, and session fields. Events are written to the console and `logs/agent.log`:
+  ```json
+  {"ts": "2026-12-07T20:04:30", "event": "iteration", "iteration": 1, "action": "call_tool", "reasoning": null, "tool": "predict_performance", "input": {"features": {"Hours_Studied": 15}}, "output": {"status": "ok", "data": {"prediction": 68.0}}, "user_id": "anonymous", "session_id": "default"}
+  ```
 
 ## 7. Running tests
 

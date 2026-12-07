@@ -209,6 +209,9 @@ def safe_tool_call(tool: Any, args: dict, timeout_s: float | None = None) -> dic
 # ---------------------------------------------------------------- output layer
 
 _NON_SCORE_PHRASE = re.compile(
+    r"\b(?:study|studying)\s+hours?\s+(?:to\s+)?\d+(?:\.\d+)?"
+    r"(?:\s*(?:,|or|and)\s*\d+(?:\.\d+)?)?\b|"
+    r"\bhours?\s+studied\s*[:=]?\s*\d+(?:\.\d+)?\b|"
     r"\b\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*(?:"
     r"hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|"
     r"(?:tutoring\s+)?sessions?|times?|attempts?|"
@@ -273,6 +276,10 @@ _SCORE_BEFORE_KEYWORD = re.compile(
     r"[^\d\n]{0,25}?(?:score|grade|mark|(?:ال)?درج(?:ة|تك|تي))",
     re.I,
 )
+_PREVIOUS_SCORE_NUMBER = re.compile(
+    r"\bprevious[_\s]+score\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)",
+    re.I,
+)
 _PROFILE_PREVIOUS_SCORES = re.compile(
     r"\bPrevious_Scores\s*=\s*(\d{1,3}(?:\.\d+)?)",
     re.I,
@@ -306,8 +313,17 @@ def _numbers(value: Any, out: set[float]) -> None:
 
 
 def _normalize_for_grounding(text: str) -> str:
-    """Normalize digits and mask non-score quantity phrases (e.g. '7 hours')."""
+    """Normalize digits and mask non-score feature labels with their values."""
     normalized = (text or "").translate(_ARABIC_DIGITS)
+
+    # Mask complete feature/value pairs before extracting score claims.
+    feature_value = re.compile(
+        r"\b(?:hours[_\s]+studied|attendance|sleep[_\s]+hours|"
+        r"tutoring[_\s]+sessions|physical[_\s]+activity)\b"
+        r"\s*[:=]\s*\d+(?:\.\d+)?\s*%?",
+        re.I,
+    )
+    normalized = feature_value.sub(" ", normalized)
     return _NON_SCORE_PHRASE.sub(" ", normalized)
 
 
@@ -332,6 +348,8 @@ def _extract_actual_historical_scores(text: str, out: set[float]) -> None:
         clause = _clause_before_claim(masked, start, span)
         if not _PREDICTION_TERM.search(clause):
             out.add(val)
+    for val, span, start in _extract_score_claims(_PREVIOUS_SCORE_NUMBER, masked):
+        out.add(val)
     for m in _PROFILE_PREVIOUS_SCORES.finditer(masked):
         val = float(m.group(1))
         if 0 <= val <= 100:

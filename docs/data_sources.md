@@ -29,7 +29,15 @@ Document text...
 
 | File | Title | Source / URL | License |
 |------|-------|--------------|---------|
-| TODO | TODO | TODO | TODO |
+| `01_Academic_Performance_Improvement_Guide.pdf` | Academic Performance Improvement Guide | Team-authored / Academic Learning Skills | CC BY-SA 4.0 |
+| `02_Mathematics_Learning_Guide.pdf` | Mathematics Learning Guide | OpenStax Calculus & Linear Algebra | CC BY-SA 4.0 |
+| `03_Programming_Learning_Guide.pdf` | Programming Learning Guide | Open CS Curriculum / Team-authored | CC BY-SA 4.0 |
+| `04_Time_Management_Strategies_Guide.pdf` | Time Management Strategies Guide | Pomodoro & Time-blocking Literature | CC BY-SA 4.0 |
+| `05_Exam_Preparation_Guide.pdf` | Exam Preparation Guide | Team-authored Study Guides | CC BY-SA 4.0 |
+| `06_Active_Recall_Spaced_Repetition_Guide.pdf` | Active Recall & Spaced Repetition Guide | Dunlosky et al. (2013) Cognitive Science | CC BY-SA 4.0 |
+| `07_Note_Taking_Lecture_Learning_Guide.pdf` | Note Taking and Lecture Learning Guide | Cornell Note-taking System Documentation | CC BY-SA 4.0 |
+| `08_Study_Motivation_Procrastination_Guide.pdf` | Study Motivation & Procrastination Guide | Self-Determination Theory Literature | CC BY-SA 4.0 |
+| `09_Academic_Feedback_Goal_Setting_Guide.pdf` | Academic Feedback & Goal Setting Guide | SMART Goals / Locke & Latham (2002) | CC BY-SA 4.0 |
 
 ## 3. Graph seed data (Member 4)
 
