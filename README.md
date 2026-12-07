@@ -142,7 +142,7 @@ Summary (full rules in [CONTRIBUTING.md](CONTRIBUTING.md), ownership in [docs/te
 
 Each member fills in **only their own section** (what they built, how to run it, design decisions, known limitations).
 
-### Member 1 — ML tool (Ahmed Mohamed Asran)
+### Member 1 — ML tool (Hager Ahmed )
 
 Implemented the academic performance prediction pipeline and tool interface.
 - **Model:** Compared Linear Regression, Random Forest, and Extra Trees Regressor using 5-fold CV and train/val/test splits (70/15/15). The best model is serialized to `models/model.joblib`.
