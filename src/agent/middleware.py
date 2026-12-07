@@ -14,6 +14,7 @@ Layers (in the order a request meets them):
 """
 from __future__ import annotations
 
+import math
 import re
 import threading
 import time
@@ -45,8 +46,9 @@ _SECRET_PATTERNS = [
     (re.compile(r"(?i)(password|passwd|pwd|api[_\- ]?key|token|secret)(\s*[:=]\s*)\S+"),
      r"\1\2[REDACTED]"),
     (re.compile(r"[\w.+\-]+@[\w\-]+\.[\w.\-]+"), "[REDACTED_EMAIL]"),
-    # 9+ digits in a row (spaces/dashes allowed between digits) = a phone number
-    (re.compile(r"(?<!\d)\+?\d(?:[\s\-]?\d){8,}(?!\d)"), "[REDACTED_PHONE]"),
+    # 9+ digits in a row (spaces/dashes allowed between digits) = a phone number.
+    # Avoid matching decimal fractions (e.g. 98.75123456789) or integer parts before ".digit".
+    (re.compile(r"(?<![\d.])\+?\d(?:[\s\-]?\d){8,}(?!(?:\.\d)|\d)"), "[REDACTED_PHONE]"),
 ]
 
 
@@ -206,20 +208,95 @@ def safe_tool_call(tool: Any, args: dict, timeout_s: float | None = None) -> dic
 
 # ---------------------------------------------------------------- output layer
 
-_SCORE_NUMBER = re.compile(
-    r"(?:score|predict\w*|expected|estimate\w*|درجة|الدرجة|درجتك|متوقع\w*|توقع\w*)"
+_NON_SCORE_PHRASE = re.compile(
+    r"\b\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*(?:"
+    r"hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|"
+    r"(?:tutoring\s+)?sessions?|times?|attempts?|"
+    r"ساعات|ساعة|دقائق|دقيقة|أيام|يوم|أسابيع|أسبوع|شهور|شهر|جلسات|جلسة|مرات|مرة"
+    r")\b",
+    re.I,
+)
+_PREVIOUS_SCORE_CONTEXT = re.compile(
+    r"(?:previous|prior|past|earlier|old|saved|historical)\s+scores?|"
+    r"previous_scores|"
+    r"(?:ال)?درج(?:ة|تك|تي)\s+(?:ال)?سابق\w*",
+    re.I,
+)
+_HISTORICAL_CLAUSE_MARKER = re.compile(
+    r"\b(?:previous(?:ly)?|prior|past|earlier|old|saved|historical|recorded|"
+    r"previous_scores|from\s+your\s+profile|in\s+your\s+profile|"
+    r"last\s+(?:exam|test|quiz|midterm|final|term|semester|year)|"
+    r"you\s+(?:said|wrote|mentioned|got|had|scored))\b|"
+    r"(?:السابق\w*|سابقا|سابقاً|القديم\w*|المحفوظ\w*|قبل\s+كده|"
+    r"الامتحان\s+السابق|الترم\s+اللي\s+فات|الفصل\s+السابق|ملفك|ذكرت|كتبت)",
+    re.I,
+)
+_CURRENT_SCORE_OVERRIDE = re.compile(
+    r"\b(?:now|current(?:ly)?|new|updated|today|will\s+be|would\s+be)\b|"
+    r"(?:الحالي\w*|الجديد\w*|دلوقتي|الآن|ستكون|هتكون|راح\s+تكون)",
+    re.I,
+)
+_PREDICTION_TERM = re.compile(
+    r"\b(?:predict\w*|expect(?:ed|ing|s)?|estimate\w*|projected|forecast\w*|"
+    r"(?:will|would|could|likely\s+to)\s+score)\b|"
+    r"(?:(?:ال)?متوقع\w*|(?:ال)?توقع\w*|[أا]?توقع|(?:ال)?تقدير\w*|ستكون|هتكون|راح\s+تكون)",
+    re.I,
+)
+_EXPLICIT_FEATURE_LABELS: dict[str, re.Pattern[str]] = {
+    "Hours_Studied": re.compile(r"\b(?:hours[_\s]+studied)\s*[:=]\s*$", re.I),
+    "Attendance": re.compile(r"\b(?:attendance)\s*[:=]\s*$", re.I),
+    "Sleep_Hours": re.compile(r"\b(?:sleep[_\s]+hours)\s*[:=]\s*$", re.I),
+    "Tutoring_Sessions": re.compile(r"\b(?:tutoring[_\s]+sessions)\s*[:=]\s*$", re.I),
+    "Physical_Activity": re.compile(r"\b(?:physical[_\s]+activity)\s*[:=]\s*$", re.I),
+}
+_PREDICTION_SCORE_NUMBER = re.compile(
+    r"(?:predict\w*|expected|estimate\w*|projected|forecast\w*|"
+    r"(?:will|would|could|likely\s+to)\s+score|"
+    r"(?:ال)?متوقع\w*|(?:ال)?توقع\w*|[أا]?توقع|(?:ال)?تقدير\w*|"
+    r"(?:درجتك|الدرجة)\s+(?:ستكون|هتكون|رح\s+تكون))"
     r"[^\d\n]{0,40}?(\d{1,3}(?:\.\d+)?)",
     re.I,
 )
-_ANY_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_ACTUAL_SCORE_NUMBER = re.compile(
+    r"(?:score|grade|mark|(?:ال)?درج(?:ة|تك|تي)|نتيج(?:ة|تك|تي))"
+    r"[^\d\n]{0,40}?(\d{1,3}(?:\.\d+)?)",
+    re.I,
+)
+_SCORE_NUMBER = re.compile(
+    r"(?:score|predict\w*|expected|estimate\w*|projected|forecast\w*|"
+    r"(?:ال)?درج(?:ة|تك|تي)|(?:ال)?متوقع\w*|(?:ال)?توقع\w*|[أا]?توقع|(?:ال)?تقدير\w*)"
+    r"[^\d\n]{0,40}?(\d{1,3}(?:\.\d+)?)",
+    re.I,
+)
+_SCORE_BEFORE_KEYWORD = re.compile(
+    r"(\d{1,3}(?:\.\d+)?)\s*(?:%|/\s*100|points?)?"
+    r"[^\d\n]{0,25}?(?:score|grade|mark|(?:ال)?درج(?:ة|تك|تي))",
+    re.I,
+)
+_PROFILE_PREVIOUS_SCORES = re.compile(
+    r"\bPrevious_Scores\s*=\s*(\d{1,3}(?:\.\d+)?)",
+    re.I,
+)
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def _to_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
 
 
 def _numbers(value: Any, out: set[float]) -> None:
     if isinstance(value, bool):
         return
     if isinstance(value, (int, float)):
-        out.add(float(value))
+        num = _to_float(value)
+        if num is not None:
+            out.add(num)
     elif isinstance(value, dict):
         for v in value.values():
             _numbers(v, out)
@@ -228,49 +305,206 @@ def _numbers(value: Any, out: set[float]) -> None:
             _numbers(v, out)
 
 
-def check_grounding(answer: str, tool_results: list[dict], user_text: str = "") -> list[str]:
-    """Return warnings when the answer states an exam score that no tool produced.
+def _normalize_for_grounding(text: str) -> str:
+    """Normalize digits and mask non-score quantity phrases (e.g. '7 hours')."""
+    normalized = (text or "").translate(_ARABIC_DIGITS)
+    return _NON_SCORE_PHRASE.sub(" ", normalized)
 
-    A number is "grounded" if it is a model prediction, the difference between two
-    predictions, a value the student gave (tool input / message), or the unit-style
-    values in the tool input.  Warnings are advisory: the answer is not rewritten,
-    a note is appended by the output guard.
 
-    IMPORTANT: We only flag numbers if `predict_performance` was actually called in
-    this turn. If no prediction tool ran, we do NOT append the unverified note —
-    the LLM is simply recalling known facts from history, which is correct behaviour.
+def _extract_score_claims(pattern: re.Pattern[str], masked_text: str) -> list[tuple[float, str, int]]:
+    """Return [(number, matched_span, start_index)] for values in 0..100."""
+    claims: list[tuple[float, str, int]] = []
+    for m in pattern.finditer(masked_text):
+        val = float(m.group(1))
+        if 0 <= val <= 100:
+            claims.append((val, m.group(0), m.start()))
+    return claims
+
+
+def _extract_actual_historical_scores(text: str, out: set[float]) -> None:
+    """Extract only actual (non-prediction) historical scores from trusted user text."""
+    masked = _normalize_for_grounding(text)
+    for val, span, start in _extract_score_claims(_ACTUAL_SCORE_NUMBER, masked):
+        clause = _clause_before_claim(masked, start, span)
+        if not _PREDICTION_TERM.search(clause):
+            out.add(val)
+    for val, span, start in _extract_score_claims(_SCORE_BEFORE_KEYWORD, masked):
+        clause = _clause_before_claim(masked, start, span)
+        if not _PREDICTION_TERM.search(clause):
+            out.add(val)
+    for m in _PROFILE_PREVIOUS_SCORES.finditer(masked):
+        val = float(m.group(1))
+        if 0 <= val <= 100:
+            out.add(val)
+
+
+def _is_close_to_any(value: float, candidates: set[float], tol: float = 0.6) -> bool:
+    return any(abs(value - g) <= tol for g in candidates)
+
+
+def _clause_before_claim(masked_text: str, start: int, span: str) -> str:
+    """Return the local clause leading into the claim, bounded by punctuation or prior digits."""
+    boundary = max(
+        masked_text.rfind("\n", 0, start),
+        masked_text.rfind(".", 0, start),
+        masked_text.rfind("!", 0, start),
+        masked_text.rfind("?", 0, start),
+        masked_text.rfind(";", 0, start),
+        masked_text.rfind("؟", 0, start),
+        masked_text.rfind("؛", 0, start),
+    )
+    digit_match = None
+    for m in re.finditer(r"\d", masked_text[boundary + 1: start]):
+        digit_match = m
+    if digit_match is not None:
+        boundary = boundary + 1 + digit_match.start()
+    return masked_text[boundary + 1: start + len(span)]
+
+
+def _is_historical_score_clause(masked_text: str, start: int, span: str) -> bool:
+    """Return True only when the local clause explicitly frames the score as historical."""
+    clause = _clause_before_claim(masked_text, start, span)
+    if _CURRENT_SCORE_OVERRIDE.search(clause):
+        return False
+    return bool(_HISTORICAL_CLAUSE_MARKER.search(clause))
+
+
+def _extract_verified_predictions(
+    records: Any,
+) -> tuple[list[float], dict[str, set[float]]]:
+    """Extract current predictions and explicitly-named non-score feature values.
+
+    Security boundary: non-score feature values (e.g. Hours_Studied=60) are kept keyed by
+    feature name so they can never validate an unlabeled exam score claim.
     """
-    # Short-circuit: if no prediction tool was called this turn, nothing to verify
-    prediction_calls = [
-        r for r in tool_results
-        if r.get("tool") == "predict_performance" and r.get("output", {}).get("status") == "ok"
-    ]
-    if not prediction_calls:
-        return []
-
-    text = (answer or "").translate(_ARABIC_DIGITS)
-    claimed = [float(m.group(1)) for m in _SCORE_NUMBER.finditer(text)
-               if 0 <= float(m.group(1)) <= 100]
-    if not claimed:
-        return []
-
     predictions: list[float] = []
-    allowed: set[float] = set()
-    for r in prediction_calls:
-        out = r.get("output") or {}
-        if out.get("status") == "ok":
-            predictions.append(float(out["data"]["prediction"]))
-        _numbers(r.get("input"), allowed)
-        _numbers(r.get("effective_input"), allowed)
-    allowed.update(float(n) for n in _ANY_NUMBER.findall(user_text.translate(_ARABIC_DIGITS)))
-    allowed.update(predictions)
-    for i, a in enumerate(predictions):
-        for b in predictions[i + 1:]:
-            allowed.add(abs(a - b))
+    labeled_features: dict[str, set[float]] = defaultdict(set)
+    for r in records or ():
+        if not (
+            isinstance(r, dict)
+            and r.get("tool") == "predict_performance"
+            and isinstance(r.get("output"), dict)
+            and r["output"].get("status") == "ok"
+        ):
+            continue
+        data = r["output"].get("data")
+        if not isinstance(data, dict):
+            continue
+        pred_val = _to_float(data.get("prediction"))
+        if pred_val is None or not (0 <= pred_val <= 100):
+            continue
+        predictions.append(pred_val)
+        for source in (
+            (r.get("input") or {}).get("features") if isinstance(r.get("input"), dict) else None,
+            (r.get("effective_input") or {}).get("features") if isinstance(r.get("effective_input"), dict) else None,
+            data.get("inputs_used"),
+            data.get("assumed_defaults"),
+        ):
+            if not isinstance(source, dict):
+                continue
+            for feat_name in _EXPLICIT_FEATURE_LABELS:
+                fval = _to_float(source.get(feat_name))
+                if fval is not None:
+                    labeled_features[feat_name].add(fval)
+    return predictions, labeled_features
+
+
+def _matches_explicit_feature_label(
+    masked_text: str,
+    start: int,
+    span: str,
+    val: float,
+    labeled_features: dict[str, set[float]],
+) -> bool:
+    """Allow a tool feature number only if immediately preceded by its exact feature label."""
+    m = re.search(r"\d+(?:\.\d+)?$", span)
+    if not m:
+        return False
+    num_pos = start + m.start()
+    prefix = masked_text[max(0, num_pos - 30): num_pos]
+    for feat_name, pat in _EXPLICIT_FEATURE_LABELS.items():
+        if pat.search(prefix) and _is_close_to_any(val, labeled_features.get(feat_name, set()), tol=1e-6):
+            return True
+    return False
+
+
+def check_grounding(
+    answer: str,
+    tool_results: list[dict],
+    user_text: str = "",
+    *,
+    user_history_texts: list[str] | None = None,
+    profile_features: dict[str, Any] | None = None,
+) -> list[str]:
+    """Return warnings when the answer states an exam score without valid provenance.
+
+    Trusted sources are strictly separated by role:
+    1. Current prediction outputs (`predict_performance` with `status="ok"` in `tool_results`,
+       plus pairwise prediction diffs) — required for any prediction claim.
+    2. Explicitly labeled non-score tool features (`Hours_Studied`, `Attendance`,
+       `Sleep_Hours`, `Tutoring_Sessions`, `Physical_Activity`) — never validate unlabeled
+       score claims.
+    3. Actual historical score inputs (`user_text`, `user_history_texts` from `HumanMessage`s
+       only excluding prediction phrases, and `profile_features["Previous_Scores"]`) —
+       grounds ONLY claims explicitly framed as historical scores in the same clause.
+    Past predictions, prior assistant messages, ToolMessages from prior turns, and
+    untrusted dicts/JSON are never trusted as evidence.
+    """
+    masked_answer = _normalize_for_grounding(answer)
+    pred_claims = _extract_score_claims(_PREDICTION_SCORE_NUMBER, masked_answer)
+    score_claims = _extract_score_claims(_SCORE_NUMBER, masked_answer)
+
+    # Actual historical scores only from user messages (excluding predictions) or profile Previous_Scores
+    known_historical_scores: set[float] = set()
+    _extract_actual_historical_scores(user_text, known_historical_scores)
+    for msg in user_history_texts or ():
+        _extract_actual_historical_scores(msg, known_historical_scores)
+    if isinstance(profile_features, dict) and "Previous_Scores" in profile_features:
+        prev_val = _to_float(profile_features.get("Previous_Scores"))
+        if prev_val is not None and 0 <= prev_val <= 100:
+            known_historical_scores.add(prev_val)
+
+    predictions, labeled_features = _extract_verified_predictions(tool_results)
+    pred_spans = [(start, start + len(span)) for _, span, start in pred_claims]
 
     if not predictions:
-        return ["score_without_prediction_tool"]
-    bad = [c for c in claimed if all(abs(c - g) > 0.6 for g in allowed)]
+        if pred_claims:
+            return ["score_without_prediction_tool"]
+
+        for val, span, start in score_claims:
+            if (
+                _is_historical_score_clause(masked_answer, start, span)
+                and _is_close_to_any(val, known_historical_scores)
+            ):
+                continue
+            return ["score_without_prediction_tool"]
+        return []
+
+    if not score_claims and not pred_claims:
+        return []
+
+    verified_prediction_numbers: set[float] = set(predictions)
+    for i, a in enumerate(predictions):
+        for b in predictions[i + 1:]:
+            verified_prediction_numbers.add(abs(a - b))
+
+    bad: list[float] = []
+    for val, _, _ in pred_claims:
+        if not _is_close_to_any(val, verified_prediction_numbers) and val not in bad:
+            bad.append(val)
+
+    for val, span, start in score_claims:
+        if any(s <= start < e or start <= s < start + len(span) for s, e in pred_spans):
+            continue
+        is_allowed = _is_close_to_any(val, verified_prediction_numbers)
+        if not is_allowed and _is_historical_score_clause(masked_answer, start, span):
+            is_allowed = _is_close_to_any(val, known_historical_scores)
+        if not is_allowed and labeled_features:
+            is_allowed = _matches_explicit_feature_label(
+                masked_answer, start, span, val, labeled_features
+            )
+        if not is_allowed and val not in bad:
+            bad.append(val)
     return [f"unverified_score:{c}" for c in bad]
 
 

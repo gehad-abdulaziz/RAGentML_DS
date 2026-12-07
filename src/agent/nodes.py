@@ -193,7 +193,9 @@ def tools_node(state: AgentState) -> dict[str, Any]:
         else:
             output = mw.safe_tool_call(tool_map[name], effective)
             if output.get("status") == "ok" and from_profile and name == "predict_performance":
-                output["data"]["from_profile"] = from_profile
+                data = output.get("data")
+                if isinstance(data, dict):
+                    data["from_profile"] = from_profile
 
         record = {
             "iteration": iteration, "tool": name, "input": args,
@@ -238,7 +240,28 @@ def output_guard_node(state: AgentState) -> dict[str, Any]:
     original = last.content if isinstance(last.content, str) else str(last.content)
     text = mw.redact_sensitive(mw.clean_model_output(original))
 
-    warnings = mw.check_grounding(text, state.get("tool_results", []), _last_human_text(state))
+    msgs = state.get("messages", [])
+    last_human_idx = max(
+        (i for i, m in enumerate(msgs) if isinstance(m, HumanMessage)),
+        default=-1,
+    )
+    prior_msgs = msgs[:last_human_idx] if last_human_idx > 0 else []
+    # Trust boundary: only prior HumanMessages are user-supplied historical context.
+    # Prior AIMessages/ToolMessages are excluded, and past-prediction recall is disabled at
+    # runtime because no server-signed/persisted past tool-result store exists across turns.
+    user_history_texts = [
+        m.content if isinstance(m.content, str) else str(m.content)
+        for m in prior_msgs
+        if isinstance(m, HumanMessage)
+    ]
+
+    warnings = mw.check_grounding(
+        text,
+        state.get("tool_results", []),
+        _last_human_text(state),
+        user_history_texts=user_history_texts,
+        profile_features=state.get("profile_features") or {},
+    )
     events = list(state.get("guard_events", []))
     if warnings:
         text += mw.GROUNDING_NOTE
