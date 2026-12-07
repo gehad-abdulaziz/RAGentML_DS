@@ -62,3 +62,13 @@ in `src/agent/nodes.py`; routing in `src/agent/graph.py`.
 The four key features (`Hours_Studied`, `Attendance`, `Previous_Scores`, `Tutoring_Sessions`) are
 required: missing ones produce an error that names them and the agent asks. The 15 optional
 features use documented defaults (`src/tools/features.py`) that are always disclosed.
+
+## Architecture Diagram
+
+The following diagram illustrates the LangGraph workflow, including input validation, agent execution, tool routing, iteration limits, and output validation.
+
+![RAGentML Architecture](architecture.png)
+
+- Diagram source: [architecture.mmd](architecture.mmd)
+- PNG export: [architecture.png](architecture.png)
+- PDF export: [architecture.pdf](architecture.pdf)

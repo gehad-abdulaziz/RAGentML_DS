@@ -42,8 +42,8 @@ Success:
 | `Attendance` | float / int | [0, 100] | Yes |
 | `Sleep_Hours` | float / int | [0, 24] | Yes |
 | `Previous_Scores` | float / int | [0, 100] | Yes |
-| `Tutoring_Sessions` | float / int | [0, 20] | Yes |
-| `Physical_Activity` | float / int | [0, 30] | Yes |
+| `Tutoring_Sessions` | float / int | [0, 30] | Yes (key) |
+| `Physical_Activity` | float / int | [0, 40] | Optional (default: 3) |
 | `Parental_Involvement` | str | ["Low", "Medium", "High"] | Yes |
 | `Access_to_Resources` | str | ["Low", "Medium", "High"] | Yes |
 | `Motivation_Level` | str | ["Low", "Medium", "High"] | Yes |
@@ -127,7 +127,10 @@ Schema note: `A-[:PREREQUISITE_OF]->B` = take A before B.  `A-[:REQUIRES]->B` = 
 
 Also in `src/graphdb/schema.cypher`.
 
-> **Consistency note:** topic names in the graph and in `data/documents/` must match. Members 2 and 4 agree on a shared topic list (TODO: link/list it here).
+> **Consistency note:** topic names in the graph and in `data/documents/` must match. Shared list (also documented in [docs/data_sources.md](data_sources.md#shared-topic-list-members-2--4)):
+>
+> - **Topics (21):** Algebra, Functions and Graphs, Limits, Differentiation, Integration, Matrix Operations, Systems of Linear Equations, Eigenvalues and Eigenvectors, Probability, Probability Distributions, Statistical Inference, Variables, Data Types, and Operators, Conditional Statements and Loops, Functions, Arrays, Lists, and Strings, Debugging, Classes and Objects, Encapsulation and Inheritance, Data Structures, Searching and Sorting, Complexity Analysis.
+> - **Strategies (9):** Active Recall, Spaced Repetition, Practice-Based Learning, Step-by-Step Problem Solving, Deliberate Practice, Code Tracing, Project-Based Learning, Peer Explanation, Charting Method.
 
 ## Agent-side contract (Members 5 & 6)
 
@@ -135,8 +138,11 @@ Also in `src/graphdb/schema.cypher`.
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `messages` | list (add_messages) | conversation history |
-| `tool_results` | list[dict] | `{"iteration", "tool", "input", "output"}` per tool call |
+| `messages` | list (`add_messages`) | conversation history + current turn messages |
+| `tool_results` | list[dict] | `{"iteration", "tool", "input", "effective_input", "output", "cached"}` per tool call |
 | `iteration` | int | iterations used so far; max `MAX_ITERATIONS = 5` |
+| `user_id`, `session_id`, `user_name` | Any / str | authenticated user & chat session identity |
+| `memory_context`, `profile_features` | str / dict | retrieved long-term memory block & saved ML features |
+| `blocked`, `block_reason`, `guard_events` | bool / str / list[str] | input/output guardrail flags & events |
 
-Iteration log entry (one per iteration): `iteration`, optional `reasoning`, `action` (`call_tool` / `ask_user` / `final_answer`), `tool`, `input`, `output`.
+Iteration log entry (one per iteration): `ts`, `event`, `iteration`, `action` (`call_tool` / `ask_user` / `final_answer` / `blocked`), optional `reasoning`, `tool`, `input`, `output`, `user_id`, `session_id`.

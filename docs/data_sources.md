@@ -14,8 +14,8 @@ Shared document. Each member edits only the section for their own part.
 
 ## 2. Study-guide documents for the vector DB (Member 2)
 
-- Target: 15-30 documents in `data/documents/` (active recall, spaced repetition, sleep, time management, exam anxiety, ...).
-- Written by the team or taken from open sources (Wikipedia, OpenStax) with the source recorded in **each file's metadata** (suggested front matter below).
+- **Indexed documents:** 9 educational PDF guides (41 pages, 43 chunks in `chroma_db/`, collection `study_guides`) in `data/documents/` covering academic performance, mathematics, programming, time management, exam preparation, memory and learning, note-taking, motivation, and goal setting.
+- Source and license metadata for each guide are recorded in the table below, and topic headings align with `data/graph_seed/topics.csv`.
 
 ```markdown
 ---

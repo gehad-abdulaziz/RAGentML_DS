@@ -1,0 +1,26 @@
+﻿flowchart TD
+START([START]) --> IG[input_guard]
+
+IG -->|Blocked| END1([END])
+IG -->|Allowed| AG[agent]
+
+AG -->|Tool calls| TL[tools]
+AG -->|No tool calls| OG[output_guard]
+
+TL -->|iteration < 5| AG
+TL -->|iteration >= 5| FF[final_force]
+
+FF --> OG
+OG --> END2([END])
+
+TL --> ML[predict_performance]
+TL --> RAG[search_documents]
+TL --> KG[query_graph]
+
+classDef guard fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+classDef core fill:#dcfce7,stroke:#16a34a,color:#14532d
+classDef terminal fill:#f3f4f6,stroke:#6b7280,color:#111827
+
+class IG,OG guard
+class AG,TL,FF core
+class START,END1,END2 terminal

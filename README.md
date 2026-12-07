@@ -14,22 +14,22 @@ Three independent tools (each works on its own):
 | Vector search | `search_documents(query: str, k: int = 3)` | ChromaDB (`chroma_db/`) |
 | Graph query | `query_graph(query_type: str, params: dict)` | Neo4j |
 
-Details: [docs/architecture.md](docs/architecture.md) · Tool contracts: [docs/contracts.md](docs/contracts.md) · Data sources: [docs/data_sources.md](docs/data_sources.md)
+Details: [docs/architecture.md](docs/architecture.md) ([architecture.png](docs/architecture.png)) · Tool contracts: [docs/contracts.md](docs/contracts.md) · Data sources: [docs/data_sources.md](docs/data_sources.md)
 
 ```mermaid
 flowchart TD
-    U([User]) --> L[LLM node<br/>iteration += 1]
-    L --> C{Conditional edge}
-    C -- "tool call AND iteration < 5" --> T[Tool node]
-    T --> ML[ML tool]
-    T --> CH[Chroma tool]
-    T --> N4[Neo4j tool]
-    ML --> L
-    CH --> L
-    N4 --> L
-    C -- "final answer / ask user" --> F([Final answer])
-    C -- "5 iterations used" --> X[Final answer:<br/>found + unresolved]
-    X --> F
+    U([User]) --> IG[input_guard]
+    IG -- "blocked" --> END1((END))
+    IG --> AG[agent - LLM decides]
+    AG -- "tool calls" --> TL[tools - safe_tool_call]
+    TL -- "iteration < 5" --> AG
+    TL -- "iteration >= 5" --> FF[final_force]
+    AG -- "no tool calls" --> OG[output_guard]
+    FF --> OG
+    OG --> END2((END))
+    TL --> ML[predict_performance]
+    TL --> RAG[search_documents]
+    TL --> KG[query_graph]
 ```
 
 ## 2. Prerequisites and installation
@@ -60,6 +60,8 @@ python -m src.graphdb.seed_graph
 Neo4j browser: http://localhost:7474
 
 ## 4. Building the vector DB and training the model
+
+Download `StudentPerformanceFactors.csv` from [Kaggle](https://www.kaggle.com/datasets/lainguyn123/student-performance-factors) into `data/raw/` before running `prepare_data`:
 
 ```bash
 python -m src.vectordb.build_index
@@ -140,7 +142,7 @@ Summary (full rules in [CONTRIBUTING.md](CONTRIBUTING.md), ownership in [docs/te
 
 Each member fills in **only their own section** (what they built, how to run it, design decisions, known limitations).
 
-### Member 1 — ML tool
+### Member 1 — ML tool (Ahmed Mohamed Asran)
 
 Implemented the academic performance prediction pipeline and tool interface.
 - **Model:** Compared Linear Regression, Random Forest, and Extra Trees Regressor using 5-fold CV and train/val/test splits (70/15/15). The best model is serialized to `models/model.joblib`.
@@ -154,7 +156,7 @@ Implemented the academic performance prediction pipeline and tool interface.
   pytest tests/test_ml_tool.py -v
   ```
 
-### Member 2 — RAG ingestion
+### Member 2 — RAG ingestion (Noha Ahmed)
 
 Implemented the document ingestion pipeline for the Student Performance Advisor project.
 
@@ -191,7 +193,7 @@ python -m src.vectordb.build_index
 
 **Known limitation:**
 - Initial retrieval tests showed stronger ranking for English queries than for some Arabic queries. Further retrieval evaluation and optimization may improve Arabic search results.
-### Member 3 — RAG retrieval
+### Member 3 — RAG retrieval (Samir Ahmed)
 
 Implemented `search_documents(query, k=3)` in `src/tools/vector_tool.py`. It searches the `study_guides` ChromaDB collection built by Member 2.
 
@@ -220,11 +222,11 @@ pytest tests/test_vector_tool.py -v -rs | tee logs/vector_tool_tests.log
 - 16 retrieval-quality tests: 8 English and 8 Arabic questions, each checking that the expected study guide is in the top 3 results. They skip with a reason when the index or model is missing.
 
 **Status and known limitations:**
-- **Retrieval quality on the real index is not measured yet.** The development environment could not download the embedding model, so the 16 quality tests were skipped. Record the per-query results here after running the command above on a machine with the model.
+- All 30 unit tests and 16 retrieval-quality tests (8 English, 8 Arabic) pass when the cached `paraphrase-multilingual-MiniLM-L12-v2` embedding model is available (they skip cleanly if offline without cache).
 - Arabic questions against English guides are cross-lingual retrieval, the case Member 2 flagged as weaker.
 - Ranking is pure embedding similarity. There is no keyword (hybrid) search or reranking.
 
-### Member 4 — Graph tool
+### Member 4 — Graph tool (Hania Zaher)
 
 **What I built:** a Neo4j knowledge graph (55 nodes, 136 relationships) of subjects, courses, topics,
 prerequisites, study strategies and learning resources, plus the `query_graph` tool.
@@ -257,18 +259,18 @@ python -m pytest tests/test_graph_tool.py -v | tee logs/graph_tool_tests.log
 
 **Known limitations:** small hand-made graph; course codes are fictional; only Python-based programming resources.
 
-### Member 5 — Agent core (LangGraph)
+### Member 5 — Agent core (LangGraph) (Ahmed Mohamed Asran / Gehad Abdulaziz)
 
 Implemented the state graph and decision control loop using LangGraph.
-- **State definition:** Built `AgentState` containing `messages` (with `add_messages` reducer), `tool_results`, and `iteration` counter.
-- **Nodes & Flow:** Created `llm_node`, `tool_node`, and `force_final_node` in `src/agent/nodes.py`.
+- **State definition:** Built `AgentState` containing `messages` (with `add_messages` reducer), `tool_results`, `iteration` counter, identity/memory context, and guardrail state.
+- **Nodes & Flow:** Created `input_guard_node`, `agent_node`, `tools_node`, `final_force_node`, and `output_guard_node` in `src/agent/nodes.py`.
 - **Graph Routing:** Configured conditional edges in `src/agent/graph.py` enforcing:
-  - Tool request and `iteration < 5` -> `tool_node`
-  - Tool request and `iteration >= 5` -> `force_final_node`
-  - No tool request (clarification / final answer) -> `END`
-- **Verification:** Tested loop boundaries, early stopping, and error recovery in `tests/test_agent.py`.
+  - `input_guard`: blocked -> `END`, valid -> `agent`
+  - `agent`: tool calls -> `tools`, no tool calls -> `output_guard`
+  - `tools`: `iteration < 5` -> `agent`, `iteration >= 5` -> `final_force` -> `output_guard` -> `END`
+- **Verification:** Tested loop boundaries, early stopping, guardrails, and error recovery in `tests/test_agent.py`.
 
-### Member 6 — Agent interface (LLM, registry, prompts, logging, CLI)
+### Member 6 — Agent interface (Gehad Abdulaziz)
 
 Built the peripheral infrastructure and user interface.
 - **Tool Registry:** Wrapped tools as LangChain `StructuredTool` with Pydantic validation schemas in `src/tools/__init__.py`.
